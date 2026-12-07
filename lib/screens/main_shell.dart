@@ -48,7 +48,10 @@ class _MainShellState extends State<MainShell> {
             )
           : _LoginPrompt(title: 'Wishlist', onLogin: _login),
       loggedIn
-          ? ProfilePage(key: ValueKey(_profileVersion))
+          ? ProfilePage(
+              key: ValueKey(_profileVersion),
+              onAccountDeleted: () => setState(() => _profileVersion++),
+            )
           : _LoginPrompt(title: 'Profil', onLogin: _login),
       const StoreProfilePage(),
     ];
