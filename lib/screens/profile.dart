@@ -37,7 +37,9 @@ class AccountProfile {
 }
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  final VoidCallback? onAccountDeleted;
+
+  const ProfilePage({super.key, this.onAccountDeleted});
   @override
   State<ProfilePage> createState() => _ProfilePageState();
 }
@@ -166,8 +168,13 @@ class _ProfilePageState extends State<ProfilePage> {
       final request = context.read<CookieRequest>();
       await request.logout('$baseUrl/akun/api/logout/');
       if (!mounted) return;
-      Navigator.of(context).pop();
       _snack('Akun kamu sudah dihapus.');
+      final onAccountDeleted = widget.onAccountDeleted;
+      if (onAccountDeleted != null) {
+        onAccountDeleted();
+      } else if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
     } else {
       _snack(_firstError(res));
     }

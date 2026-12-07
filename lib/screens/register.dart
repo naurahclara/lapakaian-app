@@ -54,11 +54,29 @@ class _RegisterPageState extends State<RegisterPage> {
       });
       if (!mounted) return;
       if (res['status'] == true) {
-        await request.login('$baseUrl/akun/api/login/', {
-          'username': user,
-          'password': _password.text,
-        });
+        dynamic loginResult;
+        try {
+          loginResult = await request.login('$baseUrl/akun/api/login/', {
+            'username': user,
+            'password': _password.text,
+          });
+        } catch (_) {
+          loginResult = null;
+        }
         if (!mounted) return;
+        if (!request.loggedIn) {
+          final message = loginResult is Map
+              ? loginResult['message']?.toString()
+              : null;
+          _snack(
+            message ??
+                'Akun berhasil dibuat, tetapi login otomatis gagal. Silakan masuk.',
+          );
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const LoginPage()),
+          );
+          return;
+        }
         Navigator.of(context).pop(true);
         _snack('Akun berhasil dibuat. Selamat datang di LaPAKAIAN!');
       } else {
