@@ -49,12 +49,12 @@ Status seller disimpan sebagai field pada model Profile di backend, sehingga sat
 
 ## Alur Integrasi Data Aplikasi Mobile dengan Web
 
-Aplikasi Flutter tidak memiliki database sendiri. Seluruh data berasal dari backend Django (proyek web LaPAKAIAN) melalui web service berformat JSON.
+Aplikasi Flutter tidak memiliki database sendiri. Data berasal dari backend Django yang berjalan di PWS dan diakses melalui endpoint Django REST Framework (DRF) berformat JSON. Endpoint `/akun/api/*` mempertahankan URL dan bentuk respons yang dipakai Flutter; autentikasi memakai session cookie Django yang dikelola `CookieRequest` (`pbp_django_auth`).
 
 1. Pengguna membuka halaman di aplikasi Flutter, misalnya Beranda atau Profil.
 2. Flutter mengirim request HTTP ke endpoint Django memakai `CookieRequest` dari paket `pbp_django_auth`, yang menyimpan cookie sesi Django.
-3. Django memproses request (termasuk pengecekan login lewat sesi) dan mengembalikan respons JSON.
-4. Flutter mengubah JSON menjadi model Dart (misalnya `Product`) dan menampilkannya sebagai widget.
+3. Django REST Framework memproses request dan validasi serializer (termasuk pengecekan login lewat sesi), lalu mengembalikan respons JSON.
+4. Flutter mengubah JSON menjadi model Dart (`Product` untuk listing dan `AccountProfile` untuk profil), lalu menampilkannya sebagai widget.
 5. Aksi pengguna seperti login, daftar, edit bio, dan toggle seller dikirim lewat request POST ke endpoint yang sesuai, lalu tampilan diperbarui dari respons.
 
 Contoh endpoint yang dipakai:
@@ -70,7 +70,7 @@ Contoh endpoint yang dipakai:
 | Hapus akun | POST | `/akun/api/hapus/` |
 | Daftar produk (Beranda) | GET | `/listing/json/` |
 
-Alamat server diatur di `lib/config.dart`.
+URL produksi diatur di `lib/config.dart` ke PWS. Build release selalu memakai PWS, sedangkan debug memakai `10.0.2.2:8000` pada emulator Android dan `127.0.0.1:8000` di web lokal.
 
 ## Teknologi
 
@@ -82,7 +82,7 @@ Alamat server diatur di `lib/config.dart`.
 
 1. Jalankan backend Django terlebih dahulu (`python manage.py runserver`).
 2. Jalankan `flutter pub get`.
-3. Atur `baseUrl` di `lib/config.dart` (emulator Android: `http://10.0.2.2:8000`, Chrome: `http://127.0.0.1:8000`).
+3. Jalankan aplikasi dalam mode debug agar otomatis memakai server lokal (`http://10.0.2.2:8000` pada emulator Android atau `http://127.0.0.1:8000` di Chrome).
 4. Jalankan `flutter run`.
 
 ## Tautan
@@ -92,4 +92,4 @@ Alamat server diatur di `lib/config.dart`.
 - **Deployment web (PWS):** https://naurah-claradinda-lapakaian.pws.cs.ui.ac.id/
 - **Desain Figma:** https://www.figma.com/design/kYuHhSBpmqhh0wkD6b6EmD/LaPAKAIAN--Copy-?node-id=0-1&p=f&t=5glAVt0DNjdGUWlY-0
 - **Mock API Size Chart:** https://adbff5e9-8baf-4330-8890-d931a43d0a06.mock.pstmn.io/sizechart
-- **Unduh APK:** _(diisi setelah build release di Bitrise)_
+- **Unduh APK:** _(placeholder — tambahkan tautan release APK setelah build Bitrise)_
