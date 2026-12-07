@@ -2,9 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
+
 import '../config.dart';
 import '../theme.dart';
 import '../widgets.dart';
+
+class AccountProfile {
+  final String username;
+  final String bio;
+  final bool isSeller;
+  final bool hasStore;
+  final DateTime dateJoined;
+  final int productCount;
+
+  const AccountProfile({
+    required this.username,
+    required this.bio,
+    required this.isSeller,
+    required this.hasStore,
+    required this.dateJoined,
+    required this.productCount,
+  });
+
+  factory AccountProfile.fromJson(Map<String, dynamic> json) => AccountProfile(
+    username: json['username']?.toString() ?? '',
+    bio: json['bio']?.toString() ?? '',
+    isSeller: json['is_seller'] == true,
+    hasStore: json['has_store'] == true,
+    dateJoined:
+        DateTime.tryParse(json['date_joined']?.toString() ?? '') ??
+        DateTime.now(),
+    productCount: int.tryParse(json['product_count']?.toString() ?? '') ?? 0,
+  );
+}
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -14,7 +44,7 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   final _bio = TextEditingController();
-  Map<String, dynamic>? _profile;
+  AccountProfile? _profile;
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -35,10 +65,12 @@ class _ProfilePageState extends State<ProfilePage> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
   void _apply(Map res) {
-    final p = Map<String, dynamic>.from(res['profile'] as Map);
+    final p = AccountProfile.fromJson(
+      Map<String, dynamic>.from(res['profile'] as Map),
+    );
     setState(() {
       _profile = p;
-      _bio.text = (p['bio'] ?? '') as String;
+      _bio.text = p.bio;
     });
   }
 
@@ -46,7 +78,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final errors = res['errors'];
     if (errors is Map && errors.isNotEmpty) {
       final first = errors.values.first;
-      if (first is List && first.isNotEmpty) return first.first['message'].toString();
+      if (first is List && first.isNotEmpty) {
+        return first.first['message'].toString();
+      }
     }
     return res['message']?.toString() ?? 'Terjadi kesalahan.';
   }
@@ -114,7 +148,10 @@ class _ProfilePageState extends State<ProfilePage> {
         title: const Text('Hapus akun?'),
         content: const Text('Akun dan semua datanya akan dihapus permanen.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Hapus', style: TextStyle(color: Colors.red)),
@@ -137,69 +174,79 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _infoRow(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(label, style: const TextStyle(color: AppColors.muted)),
-          Text(value, style: GoogleFonts.archivo(fontWeight: FontWeight.w600)),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: const TextStyle(color: AppColors.muted)),
+        Text(value, style: GoogleFonts.archivo(fontWeight: FontWeight.w600)),
+      ],
+    ),
+  );
 
   Widget _content() {
     final p = _profile!;
-    final isSeller = p['is_seller'] == true;
-    final joined = (p['date_joined'] as String).substring(0, 10);
+    final isSeller = p.isSeller;
+    final joined = p.dateJoined.toLocal().toIso8601String().substring(0, 10);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
-        child: ListView(padding: const EdgeInsets.all(24), children: [
-          Text(p['username'] as String, style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Chip(
-              label: Text(isSeller ? 'Seller' : 'Buyer'),
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: AppColors.border),
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Text(p.username, style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(
+                label: Text(isSeller ? 'Seller' : 'Buyer'),
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: AppColors.border),
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          _infoRow('Bergabung', joined),
-          _infoRow('Jumlah listing', '${p['product_count']}'),
-          _infoRow('Toko', p['has_store'] == true ? 'Sudah punya' : 'Belum punya'),
-          const SizedBox(height: 24),
-          Text('Bio', style: Theme.of(context).textTheme.labelLarge),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _bio,
-            maxLines: 4,
-            maxLength: 200,
-            decoration: const InputDecoration(
-              hintText: 'Ceritakan sedikit tentang dirimu atau gaya berpakaianmu.',
+            const SizedBox(height: 16),
+            _infoRow('Bergabung', joined),
+            _infoRow('Jumlah listing', '${p.productCount}'),
+            _infoRow('Toko', p.hasStore ? 'Sudah punya' : 'Belum punya'),
+            const SizedBox(height: 24),
+            Text('Bio', style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _bio,
+              maxLines: 4,
+              maxLength: 200,
+              decoration: const InputDecoration(
+                hintText:
+                    'Ceritakan sedikit tentang dirimu atau gaya berpakaianmu.',
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: _busy ? null : _saveBio,
-            child: const Text('Simpan bio'),
-          ),
-          const SizedBox(height: 24),
-          isSeller
-              ? OutlinedButton(
-                  onPressed: _busy ? null : _toggleSeller,
-                  child: const Text('Nonaktifkan seller'),
-                )
-              : FilledButton(
-                  onPressed: _busy ? null : _toggleSeller,
-                  child: const Text('Jadi seller'),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _busy ? null : _saveBio,
+              child: const Text('Simpan bio'),
+            ),
+            const SizedBox(height: 24),
+            isSeller
+                ? OutlinedButton(
+                    onPressed: _busy ? null : _toggleSeller,
+                    child: const Text('Nonaktifkan seller'),
+                  )
+                : FilledButton(
+                    onPressed: _busy ? null : _toggleSeller,
+                    child: const Text('Jadi seller'),
+                  ),
+            const SizedBox(height: 24),
+            Center(
+              child: TextButton(
+                onPressed: _busy ? null : _deleteAccount,
+                child: const Text(
+                  'Hapus akun',
+                  style: TextStyle(color: Colors.red),
                 ),
-          const SizedBox(height: 24),
-          Center(
-            child: TextButton(
-              onPressed: _busy ? null : _deleteAccount,
-              child: const Text('Hapus akun', style: TextStyle(color: Colors.red)),
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -211,10 +258,13 @@ class _ProfilePageState extends State<ProfilePage> {
       body = const Center(child: CircularProgressIndicator());
     } else if (_error != null || _profile == null) {
       body = Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_error ?? 'Gagal memuat profil.'),
-          TextButton(onPressed: _load, child: const Text('Coba lagi')),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_error ?? 'Gagal memuat profil.'),
+            TextButton(onPressed: _load, child: const Text('Coba lagi')),
+          ],
+        ),
       );
     } else {
       body = _content();
