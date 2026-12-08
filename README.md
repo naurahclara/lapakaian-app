@@ -77,6 +77,14 @@ Contoh endpoint yang dipakai:
 | Tandai terjual | POST | `/listing/api/<id>/terjual/` |
 | Tandai aktif | POST | `/listing/api/<id>/aktif/` |
 
+**Ulasan** (`ulasan/api.py`, `ulasan/serializers.py`)
+
+| Fungsi | Method | Endpoint |
+|---|---|---|
+| Daftar ulasan produk / toko | GET | `/ulasan/api/produk/<id>/?sort=terbaru\|rating`, `/ulasan/api/toko/<username>/` |
+| Tulis ulasan produk / toko | POST | `/ulasan/api/produk/<id>/tambah/`, `/ulasan/api/toko/<username>/tambah/` |
+| Edit / hapus ulasan sendiri | POST | `/ulasan/api/<review_id>/edit/`, `/ulasan/api/<review_id>/hapus/` |
+
 URL produksi diatur di `lib/config.dart` ke PWS. Build release selalu memakai PWS, sedangkan debug memakai `10.0.2.2:8000` pada emulator Android dan `127.0.0.1:8000` di web lokal.
 
 ## Teknologi
