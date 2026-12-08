@@ -6,8 +6,8 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'catalog.dart';
 import 'home.dart';
-import 'listings.dart';
 import 'login.dart';
+import 'my_listings.dart';
 import 'profile.dart';
 import 'store_profile.dart';
 
@@ -28,6 +28,11 @@ class _MainShellState extends State<MainShell> {
     if (mounted) setState(() => _profileVersion++);
   }
 
+  void _goToProfileTab() => setState(() {
+        _index = 4;
+        _profileVersion++;
+      });
+
   @override
   Widget build(BuildContext context) {
     final loggedIn = context.watch<CookieRequest>().loggedIn;
@@ -40,7 +45,12 @@ class _MainShellState extends State<MainShell> {
       CatalogPage(category: _category, onCategoryChanged: (value) {
         setState(() => _category = value);
       }),
-      const ListingsPage(),
+      loggedIn
+          ? MyListingsPage(
+              key: ValueKey(_profileVersion),
+              onBecomeSeller: _goToProfileTab,
+            )
+          : _LoginPrompt(title: 'Listing', onLogin: _login),
       loggedIn
           ? const _Placeholder(
               title: 'Wishlist',

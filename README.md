@@ -69,6 +69,13 @@ Contoh endpoint yang dipakai:
 | Toggle seller | POST | `/akun/api/toggle-seller/` |
 | Hapus akun | POST | `/akun/api/hapus/` |
 | Daftar produk (Beranda) | GET | `/listing/json/` |
+| Listing saya | GET | `/listing/api/mine/?status=&category=` |
+| Detail produk | GET | `/listing/api/<id>/` |
+| Tambah listing | POST | `/listing/api/tambah/` |
+| Edit listing | POST | `/listing/api/<id>/edit/` |
+| Hapus listing | POST | `/listing/api/<id>/hapus/` |
+| Tandai terjual | POST | `/listing/api/<id>/terjual/` |
+| Tandai aktif | POST | `/listing/api/<id>/aktif/` |
 
 URL produksi diatur di `lib/config.dart` ke PWS. Build release selalu memakai PWS, sedangkan debug memakai `10.0.2.2:8000` pada emulator Android dan `127.0.0.1:8000` di web lokal.
 
