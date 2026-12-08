@@ -53,8 +53,16 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _logout() async {
     final request = context.read<CookieRequest>();
-    await request.logout('$baseUrl/akun/api/logout/');
-    if (mounted) setState(() {});
+    try {
+      await request.logout('$baseUrl/akun/api/logout/');
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tidak bisa keluar. Coba lagi.')),
+        );
+      }
+    }
   }
 
   void _onSellerTap() {

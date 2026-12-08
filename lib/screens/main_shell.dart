@@ -6,9 +6,10 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'catalog.dart';
 import 'home.dart';
-import 'listings.dart';
 import 'login.dart';
+import 'my_listings.dart';
 import 'profile.dart';
+import 'store_profile.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -27,6 +28,11 @@ class _MainShellState extends State<MainShell> {
     if (mounted) setState(() => _profileVersion++);
   }
 
+  void _goToProfileTab() => setState(() {
+        _index = 4;
+        _profileVersion++;
+      });
+
   @override
   Widget build(BuildContext context) {
     final loggedIn = context.watch<CookieRequest>().loggedIn;
@@ -39,7 +45,12 @@ class _MainShellState extends State<MainShell> {
       CatalogPage(category: _category, onCategoryChanged: (value) {
         setState(() => _category = value);
       }),
-      const ListingsPage(),
+      loggedIn
+          ? MyListingsPage(
+              key: ValueKey(_profileVersion),
+              onBecomeSeller: _goToProfileTab,
+            )
+          : _LoginPrompt(title: 'Listing', onLogin: _login),
       loggedIn
           ? const _Placeholder(
               title: 'Wishlist',
@@ -47,8 +58,12 @@ class _MainShellState extends State<MainShell> {
             )
           : _LoginPrompt(title: 'Wishlist', onLogin: _login),
       loggedIn
-          ? ProfilePage(key: ValueKey(_profileVersion))
+          ? ProfilePage(
+              key: ValueKey(_profileVersion),
+              onAccountDeleted: () => setState(() => _profileVersion++),
+            )
           : _LoginPrompt(title: 'Profil', onLogin: _login),
+      const StoreProfilePage(),
     ];
 
     return Scaffold(
@@ -87,6 +102,11 @@ class _MainShellState extends State<MainShell> {
             selectedIcon: Icon(Icons.person),
             label: 'Profil',
           ),
+          NavigationDestination(
+            icon: Icon(Icons.shopping_bag_outlined),
+            selectedIcon: Icon(Icons.shopping_bag),
+            label: 'Toko',
+),
         ],
       ),
     );
