@@ -1,9 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 
+import '../api.dart';
 import '../config.dart';
+import '../models/store.dart';
+import '../theme.dart';
+import 'login.dart';
+import 'size_chart.dart';
+import 'store_detail.dart';
+import 'store_form.dart';
 
+/// Modul Profil Toko & Size Chart — tab "Toko".
+/// - Toko saya : GET /toko/api/saya/  -> lihat toko sendiri atau buka toko baru
+/// - Cari toko : buka profil toko lain berdasarkan username pemiliknya
+/// - Size chart: daftar ukuran per brand
 class StoreProfilePage extends StatefulWidget {
   const StoreProfilePage({super.key});
 
@@ -15,9 +27,16 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
 
-  Map<String, dynamic>? _store;
-  String? _error;
-  bool _loading = false;
+  /// null = belum dimuat / belum login.
+  Map<String, dynamic>? _myStatus;
+  bool _loadingMine = false;
+  String? _mineError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMine();
+  }
 
   @override
   void dispose() {
@@ -25,224 +44,188 @@ class _StoreProfilePageState extends State<StoreProfilePage> {
     super.dispose();
   }
 
-  Future<void> _loadStore() async {
-    if (_loading || !_formKey.currentState!.validate()) return;
-
-    final username = _usernameController.text.trim();
+  Future<void> _loadMine() async {
     final request = context.read<CookieRequest>();
-
-    FocusScope.of(context).unfocus();
-
+    if (!request.loggedIn) {
+      setState(() => _myStatus = null);
+      return;
+    }
     setState(() {
-      _loading = true;
-      _error = null;
-      _store = null;
+      _loadingMine = true;
+      _mineError = null;
     });
-
     try {
-      // Mengambil profil toko melalui Django REST Framework.
-      final dynamic response = await request
-          .get(
-            '$baseUrl/toko/api/${Uri.encodeComponent(username)}/',
-          )
-          .timeout(const Duration(seconds: 15));
-
+      final res = await request.get('$baseUrl/toko/api/saya/');
       if (!mounted) return;
-
-      if (response is Map &&
-          response['success'] == true &&
-          response['store'] is Map) {
-        setState(() {
-          _store = Map<String, dynamic>.from(
-            response['store'] as Map,
-          );
-        });
+      if (isOk(res)) {
+        setState(() => _myStatus = asMap(res));
       } else {
-        setState(() {
-          _error =
-              'Data toko tidak tersedia. Periksa username pemilik toko.';
-        });
+        setState(() => _mineError = apiMessage(res, 'Status toko tidak bisa dimuat.'));
       }
     } catch (_) {
-      if (!mounted) return;
+      if (mounted) setState(() => _mineError = 'Tidak bisa terhubung ke server.');
+    }
+    if (mounted) setState(() => _loadingMine = false);
+  }
 
-      setState(() {
-        _error =
-            'Toko belum dapat dimuat. Pastikan username benar '
-            'dan server Django dapat diakses, lalu coba lagi.';
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
+  Future<void> _login() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginPage()));
+    if (mounted) _loadMine();
+  }
+
+  Future<void> _openStore(String username) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => StoreDetailPage(username: username)),
+    );
+    // Toko bisa diedit atau ditutup dari halaman detail.
+    if (mounted) _loadMine();
+  }
+
+  Future<void> _openStoreForm() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const StoreFormPage()),
+    );
+    if (saved == true && mounted) _loadMine();
+  }
+
+  void _search() {
+    if (_formKey.currentState?.validate() != true) return;
+    FocusScope.of(context).unfocus();
+    final username = _usernameController.text.trim().replaceFirst('@', '');
+    _openStore(username);
+  }
+
+  Widget _myStoreCard() {
+    final request = context.read<CookieRequest>();
+    Widget child;
+    if (!request.loggedIn) {
+      child = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Masuk untuk melihat atau membuka tokomu.'),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: _login, child: const Text('Masuk')),
+      ]);
+    } else if (_loadingMine && _myStatus == null) {
+      child = const Center(child: CircularProgressIndicator());
+    } else if (_mineError != null) {
+      child = Column(children: [
+        Text(_mineError!),
+        TextButton(onPressed: _loadMine, child: const Text('Coba lagi')),
+      ]);
+    } else {
+      final status = _myStatus ?? <String, dynamic>{};
+      final storeJson = status['store'];
+      if (status['has_store'] == true && storeJson is Map) {
+        final store = Store.fromJson(Map<String, dynamic>.from(storeJson));
+        child = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            CircleAvatar(
+              backgroundColor: AppColors.ink,
+              child: Text(store.initial, style: const TextStyle(color: Colors.white)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(store.name, style: GoogleFonts.archivo(fontSize: 16, fontWeight: FontWeight.w700)),
+                Text('${store.city} · ${store.availableProducts} produk tersedia',
+                    style: const TextStyle(color: AppColors.muted)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: () => _openStore(store.username),
+            icon: const Icon(Icons.storefront_outlined),
+            label: const Text('Toko saya'),
+          ),
+        ]);
+      } else {
+        child = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Kamu belum punya toko. Buka toko gratis untuk mulai berjualan.'),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _openStoreForm,
+            icon: const Icon(Icons.add_business_outlined),
+            label: const Text('Buka toko'),
+          ),
+        ]);
       }
     }
-  }
-
-  Widget _buildStoreCard(Map<String, dynamic> store) {
-    final theme = Theme.of(context);
-    final counts = store['counts'];
-    final available = counts is Map ? counts['tersedia'] ?? 0 : 0;
-    final sold = counts is Map ? counts['terjual'] ?? 0 : 0;
-
-    final name = store['name']?.toString() ?? 'Toko';
-    final username = store['username']?.toString() ?? '';
-    final city = store['city']?.toString() ?? '';
-    final description = store['description']?.toString() ?? '';
-    final joined = store['joined_display']?.toString() ?? '';
-
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.storefront_outlined,
-              size: 56,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              name,
-              style: theme.textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 4),
-            Text('@$username'),
-            const SizedBox(height: 16),
-            Text(
-              'Kota: ${city.isEmpty ? "Belum diisi" : city}',
-            ),
-            if (joined.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text('Bergabung sejak $joined'),
-            ],
-            const Divider(height: 32),
-            Text(
-              'Tentang toko',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              description.isEmpty
-                  ? 'Pemilik belum menambahkan deskripsi toko.'
-                  : description,
-            ),
-            const SizedBox(height: 20),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Chip(
-                  label: Text('$available produk tersedia'),
-                ),
-                Chip(
-                  label: Text('$sold produk terjual'),
-                ),
-              ],
-            ),
-          ],
-        ),
+      color: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(12),
       ),
+      child: Padding(padding: const EdgeInsets.all(20), child: child),
     );
   }
+
+  Widget _sectionTitle(String text) => Padding(
+        padding: const EdgeInsets.only(top: 24, bottom: 8),
+        child: Text(text, style: GoogleFonts.archivo(fontSize: 18, fontWeight: FontWeight.w700)),
+      );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profil Toko'),
-      ),
+      appBar: AppBar(title: const Text('Profil Toko'), backgroundColor: Colors.transparent),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              Text(
-                'Kenali toko pilihanmu',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Cari menggunakan username pemilik untuk melihat '
-                'profil dan ringkasan produk tokonya.',
-              ),
-              const SizedBox(height: 24),
-              Form(
-                key: _formKey,
-                child: TextFormField(
-                  controller: _usernameController,
-                  enabled: !_loading,
-                  autocorrect: false,
-                  textInputAction: TextInputAction.search,
-                  decoration: const InputDecoration(
-                    labelText: 'Username pemilik toko',
-                    hintText: 'Masukkan username tanpa @',
-                    prefixIcon: Icon(Icons.person_outline),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Isi username pemilik toko terlebih dahulu.';
-                    }
-                    return null;
-                  },
-                  onFieldSubmitted: (_) => _loadStore(),
+          child: RefreshIndicator(
+            onRefresh: _loadMine,
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text('Kenali toko pilihanmu', style: Theme.of(context).textTheme.headlineMedium),
+                _sectionTitle('Toko saya'),
+                _myStoreCard(),
+                _sectionTitle('Cari toko'),
+                const Text(
+                  'Cari menggunakan username pemilik untuk melihat profil, produk, dan ulasan tokonya.',
+                  style: TextStyle(color: AppColors.muted),
                 ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: _loading ? null : _loadStore,
-                icon: const Icon(Icons.search),
-                label: Text(
-                  _loading ? 'Memuat toko...' : 'Lihat toko',
-                ),
-              ),
-              const SizedBox(height: 24),
-              if (_loading)
-                const Center(
-                  child: CircularProgressIndicator(),
-                )
-              else if (_error != null)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        const Icon(Icons.info_outline),
-                        const SizedBox(height: 12),
-                        Text(
-                          _error!,
-                          textAlign: TextAlign.center,
-                        ),
-                        TextButton(
-                          onPressed: _loadStore,
-                          child: const Text('Coba lagi'),
-                        ),
-                      ],
+                const SizedBox(height: 12),
+                Form(
+                  key: _formKey,
+                  child: TextFormField(
+                    controller: _usernameController,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.search,
+                    decoration: const InputDecoration(
+                      labelText: 'Username pemilik toko',
+                      hintText: 'Masukkan username tanpa @',
+                      prefixIcon: Icon(Icons.person_outline),
                     ),
-                  ),
-                )
-              else if (_store != null)
-                _buildStoreCard(_store!)
-              else
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.storefront_outlined,
-                        size: 64,
-                      ),
-                      SizedBox(height: 16),
-                      Text(
-                        'Temukan toko preloved favoritmu',
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+                    validator: (value) => (value == null || value.trim().isEmpty)
+                        ? 'Isi username pemilik toko terlebih dahulu.'
+                        : null,
+                    onFieldSubmitted: (_) => _search(),
                   ),
                 ),
-            ],
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _search,
+                  icon: const Icon(Icons.search),
+                  label: const Text('Lihat toko'),
+                ),
+                _sectionTitle('Size chart'),
+                const Text(
+                  'Cek ukuran asli tiap brand sebelum membeli baju preloved.',
+                  style: TextStyle(color: AppColors.muted),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SizeChartPage()),
+                  ),
+                  icon: const Icon(Icons.straighten),
+                  label: const Text('Lihat size chart per brand'),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
           ),
         ),
       ),
