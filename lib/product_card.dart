@@ -63,7 +63,7 @@ class ProductCard extends StatelessWidget {
           ]),
         ),
         ),
-      ),
+      
       if (action != null) Positioned(top: 8, right: 8, child: action!),
     ]);
   }
