@@ -106,5 +106,4 @@ URL produksi diatur di `lib/config.dart` ke PWS. Build release selalu memakai PW
 - **Repositori Django (backend):** https://github.com/pbp-kelompok-a6/Slow-Fashion-Conscious-Shopping
 - **Deployment web (PWS):** https://naurah-claradinda-lapakaian.pws.cs.ui.ac.id/
 - **Desain Figma:** https://www.figma.com/design/kYuHhSBpmqhh0wkD6b6EmD/LaPAKAIAN--Copy-?node-id=0-1&p=f&t=5glAVt0DNjdGUWlY-0
-- **Mock API Size Chart:** https://adbff5e9-8baf-4330-8890-d931a43d0a06.mock.pstmn.io/sizechart
 - **Unduh APK:** _(placeholder — tambahkan tautan release APK setelah build Bitrise)_
