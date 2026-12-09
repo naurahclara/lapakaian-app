@@ -64,6 +64,20 @@ void main() {
       expect(product.images, isEmpty);
       expect(product.status, 'active');
       expect(product.price, 0);
+      expect(product.isOwner, isFalse);
+      expect(product.inWishlist, isFalse);
+    });
+
+    test('membaca status kepemilikan dan wishlist dari JSON', () {
+      final product = Product.fromJson({
+        'id': 3,
+        'name': 'Produk',
+        'is_owner': true,
+        'in_wishlist': true,
+      });
+
+      expect(product.isOwner, isTrue);
+      expect(product.inWishlist, isTrue);
     });
 
     test('field minimal yang dipakai catalog.dart tetap berfungsi', () {

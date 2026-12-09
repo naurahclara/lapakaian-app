@@ -57,6 +57,8 @@ class Product {
   final String seller;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final bool isOwner;
+  final bool inWishlist;
 
   const Product({
     required this.id,
@@ -79,6 +81,8 @@ class Product {
     this.seller = '',
     this.createdAt,
     this.updatedAt,
+    this.isOwner = false,
+    this.inWishlist = false,
   });
 
   bool get isSold => status == 'sold';
@@ -114,5 +118,7 @@ class Product {
         updatedAt: j['updated_at'] == null
             ? null
             : DateTime.tryParse(j['updated_at'].toString()),
+        isOwner: j['is_owner'] == true,
+        inWishlist: j['in_wishlist'] == true,
       );
 }
